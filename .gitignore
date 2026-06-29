@@ -1,0 +1,2 @@
+# Local Claude Code settings — may contain secrets (e.g. CURSOR_API_KEY)
+.claude/settings.local.json
