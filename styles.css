@@ -409,6 +409,54 @@ a:hover {
   color: var(--text-muted);
 }
 
+.work-subhead {
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: clamp(2rem, 5vw, 3rem) 0 1.25rem;
+}
+
+.work-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.15rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(126, 217, 87, 0.12);
+  border: 1px solid rgba(126, 217, 87, 0.3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9ee07d;
+}
+
+.work-status::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: #7ed957;
+  box-shadow: 0 0 0 0 rgba(126, 217, 87, 0.6);
+  animation: status-pulse 2s ease-out infinite;
+}
+
+@keyframes status-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(126, 217, 87, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 0.4rem rgba(126, 217, 87, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(126, 217, 87, 0);
+  }
+}
+
 .work-meta {
   display: block;
   margin-top: 0.85rem;
@@ -524,4 +572,20 @@ a:hover {
   margin: 0;
   font-size: 0.875rem;
   color: var(--text-muted);
+}
+
+/* Accessibility — honor reduced-motion preference */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
