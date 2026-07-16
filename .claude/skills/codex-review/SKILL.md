@@ -75,9 +75,13 @@ If neither holds, it's a code review — pick depth by commit count:
 
 ```bash
 # Resolve the base branch (try main, then master, then origin/HEAD)
-BASE=$(git rev-parse --verify main 2>/dev/null && echo main \
-    || git rev-parse --verify master 2>/dev/null && echo master \
-    || git symbolic-ref refs/remotes/origin/HEAD | sed 's@^refs/remotes/origin/@@')
+if git rev-parse -q --verify main >/dev/null; then
+    BASE=main
+elif git rev-parse -q --verify master >/dev/null; then
+    BASE=master
+else
+    BASE=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/origin/@@')
+fi
 
 # Count commits in scope
 COMMITS=$(git log "$BASE"..HEAD --oneline | wc -l)

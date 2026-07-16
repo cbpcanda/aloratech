@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Use whenever the user wants to commit changes — phrases like "/commit", "commit this", "commit these changes", "make a commit", "stage and commit", "save this to git", "wrap this up", "write a commit message", or any time they want to checkpoint work in git history. Inspects working tree state, groups related files into one or more Conventional Commits with detailed bodies explaining the *why*, shows the full plan, and waits for approval before running `git add` and `git commit`. Use this skill even when the user gives a vague directive like "commit it" without specifying scope or message — that's exactly when the skill earns its keep.
+description: Use whenever the user wants to commit changes — phrases like "/commit", "commit this", "commit these changes", "make a commit", "stage and commit", "save this to git", "wrap this up", "write a commit message", or any time they want to checkpoint work in git history. Inspects working tree state, groups related files into one or more Conventional Commits with itemized bodies explaining the *why*, then stages and commits immediately — no preview or approval gate. Use this skill even when the user gives a vague directive like "commit it" without specifying scope or message — that's exactly when the skill earns its keep.
 ---
 
 # commit
@@ -15,7 +15,7 @@ So the goal isn't ceremony — it's to **group changes by concern** and **explai
 
 ## The workflow
 
-Follow these phases in order. Don't skip the plan/approve step — the user explicitly wants a confirmation gate.
+Follow these phases in order. There is no preview or approval gate — once changes are grouped and messages are written, stage and commit straight away.
 
 ### Phase 1 — Read the working tree
 
@@ -52,16 +52,17 @@ If everything is genuinely one cohesive change (e.g., a single feature touching 
 - Large binaries (>5 MB) — likely shouldn't be in git.
 - Files matching `.gitignore` patterns that somehow weren't ignored — investigate first.
 
-### Phase 3 — Draft the commit message(s)
+### Phase 3 — Write the commit message(s)
 
-For each commit candidate, write a message in Conventional Commits format with a detailed body.
+For each commit candidate, write a message in Conventional Commits format with an itemized body.
 
 **Format:**
 
 ```
 <type>(<scope>): <subject>
 
-<body — explain the why, not the what>
+- <bullet explaining a why / change>
+- <bullet explaining a why / change>
 
 <optional footer — BREAKING CHANGE, Refs, Closes>
 ```
@@ -75,12 +76,13 @@ For each commit candidate, write a message in Conventional Commits format with a
 
 **Body rules:**
 
-- Wrap at 72 chars per line.
-- Lead with **why** — what problem does this solve, what was the motivation? The diff already shows *what*.
-- If the change is non-obvious, briefly explain the approach and why alternatives were rejected.
-- Mention follow-ups, known limitations, or things deliberately left out.
-- Don't restate the subject. Don't narrate ("this commit does X") — just say what the change accomplishes.
-- Skip the body only for trivial commits where the subject is fully self-explanatory (typo fixes, version bumps, simple renames).
+- Write the body as a bulleted list (one `-` per line) — **not** prose paragraphs. One concern or reason per bullet.
+- Lead each bullet with the **why** — what problem it solves, what the motivation was. The diff already shows *what*.
+- For a non-obvious change, add a bullet on the approach and why alternatives were rejected.
+- Add bullets for follow-ups, known limitations, or things deliberately left out.
+- Keep each bullet concise; wrap at 72 chars and indent continuation lines to align under the bullet text.
+- Don't restate the subject. Don't narrate ("this commit does X") — each bullet says what the change accomplishes.
+- Skip the body entirely only for trivial commits where the subject is fully self-explanatory (typo fixes, version bumps, simple renames).
 
 **Footer (when applicable):**
 
@@ -95,51 +97,9 @@ For each commit candidate, write a message in Conventional Commits format with a
 
 See `references/examples.md` for concrete good/bad message examples.
 
-### Phase 4 — Show the plan, wait for approval
+### Phase 4 — Stage and commit, one group at a time
 
-Present the plan to the user as a compact preview. For each proposed commit, show:
-
-1. The files that will be staged (full paths).
-2. The full commit message (subject + body + footer).
-3. A one-line rationale if the grouping isn't obvious.
-
-Format:
-
-```
-Proposed commits (N):
-
-[1/N] feat(auth): add JWT refresh flow
-      Files:
-        src/auth/refresh.ts
-        src/auth/refresh.test.ts
-      Message:
-        <full multi-line message>
-
-[2/N] chore(deps): bump jose to 5.2.0
-      Files:
-        package.json
-        pnpm-lock.yaml
-      Message:
-        <full multi-line message>
-
-Files NOT being committed: <list any leftover unstaged/untracked files>
-
-Proceed? (y / edit / skip <N> / abort)
-```
-
-Then **stop and wait**. Don't run `git add` yet. Common responses:
-
-- `y` / `yes` / `go` → proceed.
-- `edit 2` → rewrite commit 2's message before proceeding.
-- `skip 3` → drop commit 3 from this batch; leave those files unstaged.
-- `merge 1 2` → combine commits 1 and 2 into one.
-- `abort` → do nothing.
-
-If the user is silent or gives a one-word "ok"-style reply, treat that as approval.
-
-### Phase 5 — Stage and commit, one group at a time
-
-For each approved commit:
+There is no preview step — commit each group right away. For each commit candidate:
 
 1. Stage **only that group's files** by name: `git add path/to/file1 path/to/file2`. Never `git add -A` or `git add .` — those sweep up files you didn't review.
 2. Commit using a HEREDOC for correct multi-line formatting:
@@ -148,14 +108,11 @@ For each approved commit:
 git commit -m "$(cat <<'EOF'
 feat(auth): add JWT refresh flow
 
-Sessions were expiring at 1h with no way to extend, forcing users
-to re-auth mid-task. Adds a refresh endpoint that rotates the
-access token while keeping the refresh token sliding-window valid
-for 30 days.
-
-Refresh tokens are stored hashed with a per-user salt; revoking a
-user invalidates all their refresh tokens via the existing
-revocation list.
+- Sessions expired at 1h with no way to extend, forcing users to
+  re-auth mid-task; add a refresh endpoint that rotates the access
+  token while keeping the refresh token sliding-window valid for 30 days
+- Store refresh tokens hashed with a per-user salt; revoking a user
+  invalidates all their refresh tokens via the existing revocation list
 
 Refs: #482
 EOF
@@ -164,7 +121,7 @@ EOF
 
 3. After each commit, run `git status` to confirm it landed cleanly.
 
-### Phase 6 — Handle pre-commit hook failures
+### Phase 5 — Handle pre-commit hook failures
 
 If a hook fails (lint, typecheck, tests), the commit did **not** happen. Do this:
 

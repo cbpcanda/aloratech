@@ -41,39 +41,36 @@ All feature work follows test-driven development: **red → green → refactor**
 
 ### Test Types
 
-**Unit tests** — colocated under `src/**/__tests__/*.test.ts(x)` (or `src/__tests__/`). Cover pure logic and component behavior in isolation. Mock at the **network boundary using MSW**. Do **NOT** mock TanStack Query, Zustand, or React itself — let real library calls execute so API breakage is caught.
+Test layout, mocking rules, and test utilities are stack-specific and live in the stack rule — see [stack.md](stack.md) ("Testing conventions"). The invariants regardless of stack:
 
-**Integration tests** — full feature flow against MSW handlers. These tests must:
-
-- Render the real component tree
-- Mock only the network with MSW handlers (no direct mocking of hooks or providers)
-- Use the project's test utilities for theme, auth, and TanStack Query context
+- Unit tests cover pure logic and behavior in isolation; mock at the **network boundary only**, never the data/state libraries themselves.
+- Integration tests exercise the full feature flow against mocked network handlers, rendering the real component/module tree.
 
 ## 3. Claude Code Review (After Implementation)
 
-After all tasks are implemented and tests are green, run the review gate **before finishing the branch**.
+After all tasks are implemented and tests are green, run `/claude-review` **before finishing the branch**. This is the project's **default, sanctioned review gate**.
 
-**Before running the gate, the main agent MUST ask the user which reviewer to use — `/claude-review` or `/cursor-review` — defaulting to `/claude-review`.** If the user doesn't choose, or just says "go", use `/claude-review` (a fresh-context Claude instance: cheap, same-family, runs on the Claude subscription). `/cursor-review` is the opt-in **different-model-family** alternative — Cursor's headless agent on GPT-5 Codex by default. The chosen reviewer reviews for correctness, security, performance, accessibility, and maintainability; the review runs in rounds until **APPROVE or 3 rounds max**.
-
-> Note: this project previously mandated Codex (`/codex-review`) here, but the `codex` CLI is not available in this environment. `/claude-review` is the default sanctioned gate, and `/cursor-review` is the available different-model-family cross-check (GPT-5 Codex). The two are complementary — run both for high-stakes merges. If the `codex` CLI becomes available later, `/codex-review` can be run alongside them as a third opinion.
+The reviewer is a fresh-context Claude instance that reviews for correctness, security, performance, accessibility, and maintainability. The review runs in rounds until **APPROVE or 3 rounds max**.
 
 ### Process
 
-1. Ask the user which reviewer to use — `/claude-review` (default) or `/cursor-review` — then invoke the chosen one via the **Skill tool** (it is a slash command, not a subagent). If the user doesn't pick, default to `/claude-review`. The chosen skill auto-detects commit/phase/branch mode from the commit count and scales the prompt accordingly.
-   - Invocation: use the Skill tool with `skill: "claude-review"` (default) or `skill: "cursor-review"` (different-model-family opt-in).
+1. Invoke `/claude-review` via the **Skill tool** (it is a slash command, not a subagent). This is the sanctioned way to run the review gate on this project. Do **NOT** substitute a generic `superpowers:code-reviewer` subagent — use the project's `claude-review` skill so the read-only, multi-round mechanics are preserved.
+   - Invocation: use the Skill tool with `skill: "claude-review"`.
 2. Fix **Critical** and **Important** findings.
 3. Re-submit until **APPROVE**.
 4. Then proceed to QA.
 
-**Do not skip the review on any non-trivial implementation.**
+**Optional second opinion:** for high-stakes merges, also run `/codex-review` (a different model family) as a cross-check. It's complementary, not a replacement — Claude review is the default gate.
+
+**Do not skip the review gate on any non-trivial implementation.**
 
 ## 4. Finish Work
 
-When all tasks are done, tests are green, the review gate (`/claude-review` or `/cursor-review`) has approved, and `npm run build` passes:
+When all tasks are done, tests are green, Claude review has approved, and the project's build command passes:
 
-- Use `superpowers:finishing-a-development-branch`.
+- If the superpowers plugin is installed, use `superpowers:finishing-a-development-branch`; otherwise finish the branch manually (final commit, push, PR, cleanup).
 - Use the project-scoped `create-pr` skill to open the PR.
 
 ## 5. Committing
 
-**Always commit via the `commit` skill** — never run raw `git add` / `git commit` by hand. The skill groups changes by concern into Conventional Commits with bodies that explain the *why*, and waits for approval before writing history. This applies everywhere commits happen: mid-implementation checkpoints, fix-up commits during the review gate, and the final commit before `create-pr`.
+**Always commit via the `commit` skill** — never run raw `git add` / `git commit` by hand. The skill groups changes by concern into Conventional Commits with bodies that explain the *why*, then stages and commits straight away — there is no preview or approval gate. This applies everywhere commits happen: mid-implementation checkpoints, fix-up commits during the review gate, and the final commit before `create-pr`.

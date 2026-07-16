@@ -1,6 +1,6 @@
 ---
 name: create-pr
-description: Use when the user wants to open a pull request — phrases like "/create-pr", "create the PR", "let's open the PR", "ship this branch", "raise a PR", or any time a feature branch is ready to be merged. Runs the project's pre-PR review gate (dispatches the dry-checker, security-reviewer, general-code-reviewer, and — for UI diffs — design-reviewer in diff-scoped mode in parallel), drives fixes for Critical/Important findings, verifies tests and build are green, then writes a structured PR body and opens the PR with `gh`. This is the final step of the project Workflow rule.
+description: Use when the user wants to open a pull request — phrases like "/create-pr", "create the PR", "let's open the PR", "ship this branch", "raise a PR", or any time a feature branch is ready to be merged. Runs the project's pre-PR review gate (dispatches the dry-checker, security-reviewer, api-checker, and general-code-reviewer in diff-scoped mode in parallel), drives fixes for Critical/Important findings, verifies tests and build are green, then writes a structured PR body and opens the PR with `gh`. This is the final step of the project Workflow rule.
 ---
 
 # Create PR
@@ -19,9 +19,14 @@ Per the workflow rule, a PR is only created when the work is actually finished. 
 
 - On a feature branch, not `main`: `git branch --show-current`.
 - Working tree is committed (or will be committed as part of this flow): `git status`.
-- Tests are green: `npm run test`.
-- Build passes: `npm run build`.
-- The `/claude-review` gate has approved (the workflow runs `/claude-review` before this step). If it hasn't been run yet, stop and tell the user to run `/claude-review` first — do not open a PR around unreviewed code.
+- Detect the project's package manager and scripts first: lockfile → manager
+  (`pnpm-lock.yaml` → pnpm, `bun.lock`/`bun.lockb` → bun, `yarn.lock` → yarn,
+  `package-lock.json` or none → npm); script names from `package.json` (they
+  may differ from `test`/`build`, or not exist yet in a fresh project).
+- Tests are green: run the detected test command. If no test script exists,
+  report that instead of inventing one.
+- Build passes: run the detected build command (same rule).
+- Claude review has approved (the workflow runs `/claude-review` before this step). If it hasn't been run yet, stop and tell the user to run `/claude-review` first — do not open a PR around unreviewed code. (`/codex-review` is an optional extra second opinion, not a substitute for the gate.)
 
 If any precondition fails, **stop and report** — don't open a PR around a broken branch.
 
@@ -32,7 +37,10 @@ If any precondition fails, **stop and report** — don't open a PR around a brok
 Determine the branch's base and the changed files:
 
 ```bash
-BASE=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main)
+BASE=$(git merge-base HEAD origin/main 2>/dev/null \
+   || git merge-base HEAD main 2>/dev/null \
+   || git merge-base HEAD origin/master 2>/dev/null \
+   || git merge-base HEAD master)
 git diff --name-only "$BASE"...HEAD
 git diff "$BASE"...HEAD --stat
 ```
@@ -45,14 +53,15 @@ Dispatch the reviewer agents **in a single message** so they run concurrently. E
 
 - **`dry-checker`** — duplication in the diff (literal + semantic), compared against the whole codebase.
 - **`security-reviewer`** — vulnerabilities and weak security layers introduced by the diff.
-- **`general-code-reviewer`** — plan alignment, Next.js App Router patterns, shadcn usage, naming, state management, props, TypeScript quality. Pass the plan/spec you read in Phase 1.
-- **`design-reviewer`** — visual/UI design quality and consistency of the changed UI (token discipline, spacing/type scale, shadcn composition, state coverage, responsiveness, design-level a11y). **Only dispatch when the diff touches UI** (`.tsx`/`.css`/components); skip it for backend-only or config-only diffs.
+- **`api-checker`** — API contract integrity of the diff: client↔server drift, breaking changes to existing endpoints, request/response shape mismatches, error-contract consistency.
+- **`general-code-reviewer`** — plan alignment plus the stack conventions in `.claude/rules/stack.md` (framework patterns, component library usage, naming, state management, props, TypeScript quality). Pass the plan/spec you read in Phase 1.
+- **`design-reviewer`** — **only when the diff touches UI** (components, pages, styles): visual/design quality against the `design` skill baseline (token discipline, spacing/type scale, shadcn composition, state coverage, responsiveness, a11y). Skip it for pure backend/tooling diffs.
 
 Wait for all dispatched reviewers to return.
 
 ### Phase 3 — Synthesize and fix
 
-Merge the reviewers' reports into one list, de-duplicated, sorted by severity:
+Merge the reports into one list, de-duplicated, sorted by severity:
 
 - **Critical** (any reviewer) — must fix before the PR opens.
 - **Important** — should fix before the PR opens.
@@ -62,7 +71,7 @@ Fix Critical and Important findings by **dispatching a subagent per logical fix*
 
 Each fixer subagent is a **terminal worker**: it applies its assigned fix directly (writes the code, edits the files, runs the tests) and **must not dispatch further subagents**. Keep dispatch depth at one level — main agent → fixer — to avoid the nesting chains that stall the review-fix loop. Scope each subagent to a single logical fix so it stays small enough to do inline.
 
-After fixes, re-verify: `npm run test` and `npm run build`. If a reviewer found something substantive and you changed real logic, **re-dispatch that reviewer** on the updated diff to confirm the finding is resolved. Loop until Critical and Important findings are cleared or the user accepts the remaining risk.
+After fixes, re-verify with the test and build commands detected in the preconditions. If a reviewer found something substantive and you changed real logic, **re-dispatch that reviewer** on the updated diff to confirm the finding is resolved. Loop until Critical and Important findings are cleared or the user accepts the remaining risk.
 
 ### Phase 4 — Commit anything outstanding
 
@@ -99,10 +108,12 @@ EOF
 ## Review Gate
 - DRY check: <pass | findings fixed — summary>
 - Security review: <pass | findings fixed — summary>
+- API contract check: <pass | findings fixed — summary>
 - General review: <pass | findings fixed — summary>
-- Design review: <pass | findings fixed — summary | n/a — no UI changes>
-- Claude review (gate): <APPROVE>
-- Tests: `npm run test` ✅  ·  Build: `npm run build` ✅
+- Design review: <pass | findings fixed — summary | n/a (no UI changes)>
+- Claude review: <APPROVE>
+- Codex review (optional second opinion): <APPROVE | not run>
+- Tests: `<test command>` ✅  ·  Build: `<build command>` ✅
 
 ## Follow-ups (non-blocking)
 - [Any low-severity suggestions deferred to later]
@@ -115,6 +126,6 @@ EOF
 
 - **Never** open a PR with unresolved Critical findings or failing tests/build.
 - **Never** `git push --no-verify` or bypass pre-commit hooks (see the `security-hygiene` rule).
-- Run the reviewers in **diff-scoped** mode here (`design-reviewer` only when the diff touches UI). Full-project mode is for manual sweeps, not the PR gate.
+- Run the reviewer panel in **diff-scoped** mode here (design-reviewer only when the diff touches UI). Full-project mode is for manual sweeps, not the PR gate.
 - Orchestrate — dispatch reviewers and fixers as subagents; the main agent classifies, synthesizes, commits, and opens the PR.
 - After the PR is open, consider `superpowers:finishing-a-development-branch` for any remaining cleanup/merge decisions.

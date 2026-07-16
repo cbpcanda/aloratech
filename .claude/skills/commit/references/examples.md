@@ -11,18 +11,17 @@ Annotated good and bad examples. The goal is to make the *why* legible to a futu
 ```
 feat(auth): add JWT refresh flow
 
-Sessions expired at 1h with no extension path, forcing users to
-re-authenticate mid-task. The refresh endpoint rotates the access
-token while the refresh token slides on a 30-day window.
-
-Refresh tokens are stored hashed with a per-user salt; revoking a
-user invalidates all their refresh tokens via the existing
-revocation list.
+- Sessions expired at 1h with no extension path, forcing users to
+  re-authenticate mid-task; the refresh endpoint rotates the access
+  token while the refresh token slides on a 30-day window
+- Refresh tokens are stored hashed with a per-user salt; revoking a
+  user invalidates all their refresh tokens via the existing
+  revocation list
 
 Refs: #482
 ```
 
-**Why it works**: Subject names the change tersely. Body opens with the *problem* (sessions expiring), then names the approach and why it's safe. Anyone debugging session behavior six months from now finds this commit and immediately knows why JWT refresh exists.
+**Why it works**: Subject names the change tersely. Each bullet carries one reason — the first opens with the *problem* (sessions expiring) and the approach, the second covers safety. Anyone debugging session behavior six months from now finds this commit and immediately knows why JWT refresh exists.
 
 ---
 
@@ -31,18 +30,19 @@ Refs: #482
 ```
 fix(export): preserve unicode in PDF filenames on Windows
 
-The Windows code path used latin-1 to encode the Content-Disposition
-header, which mangled non-ASCII filenames into "?????.pdf". Switched
-to RFC 5987 encoding so the original name round-trips.
-
-The macOS/Linux code path was already correct because their HTTP
-stack handles encoding implicitly. Tested on Windows 10 and 11 with
-Chinese, Cyrillic, and emoji filenames.
+- The Windows code path used latin-1 to encode the
+  Content-Disposition header, mangling non-ASCII filenames into
+  "?????.pdf"; switched to RFC 5987 encoding so the original name
+  round-trips
+- The macOS/Linux code path was already correct because their HTTP
+  stack handles encoding implicitly — left untouched
+- Tested on Windows 10 and 11 with Chinese, Cyrillic, and emoji
+  filenames
 
 Closes: #1138
 ```
 
-**Why it works**: Names the symptom, the root cause, and the fix. Mentions what was *not* changed and why, which prevents future cleanup attempts from breaking the Windows path.
+**Why it works**: Names the symptom, the root cause, and the fix. A bullet calls out what was *not* changed and why, which prevents future cleanup attempts from breaking the Windows path.
 
 ---
 
@@ -51,14 +51,13 @@ Closes: #1138
 ```
 refactor(api/users): extract pagination into a hook
 
-The pagination logic was duplicated across UserList, AdminUserList,
-and the audit-log view. All three were drifting — admin list had a
-bug where the page counter didn't reset on filter change, and the
-audit view used a different page size constant.
-
-Replaced all three with usePagination, which centralizes the reset
-behavior and the page size. No user-visible behavior change in the
-non-buggy paths.
+- Pagination logic was duplicated across UserList, AdminUserList,
+  and the audit-log view, and all three were drifting — admin list
+  didn't reset the page counter on filter change, and the audit view
+  used a different page size constant
+- Replaced all three with usePagination, centralizing the reset
+  behavior and the page size; no user-visible behavior change in the
+  non-buggy paths
 ```
 
 **Why it works**: Pure refactors are easy to second-guess. The body explains the *drift problem* that motivated the work — which is invisible from the diff alone.
@@ -80,14 +79,13 @@ fix(typo): rename 'recieve' to 'receive' in UserSettings
 ```
 feat(api)!: replace /users/:id/posts with /users/:id/content
 
-Consolidates posts, drafts, and scheduled items under a single
-endpoint to match the new content-model unification. The old
-endpoint returned posts only; clients needing drafts had to call a
-separate undocumented endpoint.
-
-Migration: clients should switch to /users/:id/content?type=post
-to preserve the old behavior, or omit the type filter to receive
-the full content stream.
+- Consolidates posts, drafts, and scheduled items under a single
+  endpoint to match the new content-model unification; the old
+  endpoint returned posts only, so clients needing drafts had to
+  call a separate undocumented endpoint
+- Migration: switch to /users/:id/content?type=post to preserve the
+  old behavior, or omit the type filter to receive the full content
+  stream
 
 BREAKING CHANGE: /users/:id/posts is removed. No deprecation window
 because the endpoint had no external consumers (verified via API
@@ -135,7 +133,7 @@ chore: misc updates
 - Remove unused FeatureFlagX
 ```
 
-**Why it fails**: Five unrelated changes in one commit. `git bisect` can't isolate which one introduced a bug. `git revert` is now a hand-grenade. Split into five commits.
+**Why it fails**: Five unrelated changes in one commit. `git bisect` can't isolate which one introduced a bug. `git revert` is now a hand-grenade. Split into five commits. Note the problem is the *unrelated concerns*, not the bullets — each bullet here is a separate change that deserves its own commit. An itemized body lists the reasons *within one* change; it does not bundle independent changes.
 
 ---
 
