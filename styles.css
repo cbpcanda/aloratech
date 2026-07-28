@@ -1226,13 +1226,13 @@ a:hover {
 .booking-embed-frame iframe {
   display: block;
   width: 100%;
-  height: 640px;
+  height: 560px;
   border: 0;
 }
 
-@media (max-width: 640px) {
+@media (min-width: 641px) {
   .booking-embed-frame iframe {
-    height: 560px;
+    height: 640px;
   }
 }
 
@@ -1249,6 +1249,7 @@ a:hover {
 }
 
 .booking-embed-fallback a:hover {
+  color: var(--accent-hover);
   text-decoration: underline;
 }
 
