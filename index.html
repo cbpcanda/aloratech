@@ -1159,7 +1159,8 @@
           btn.classList.add("is-copied");
           const status = document.getElementById("copy-status");
           if (status) status.textContent = "Email address copied";
-          window.setTimeout(() => {
+          window.clearTimeout(btn._copyTimer);
+          btn._copyTimer = window.setTimeout(() => {
             btn.textContent = original;
             btn.classList.remove("is-copied");
             if (status) status.textContent = "";
