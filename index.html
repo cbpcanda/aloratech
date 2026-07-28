@@ -1061,28 +1061,6 @@
               custom software is worth it &mdash; and what it would take.
             </p>
           </header>
-          <div class="contact-panel">
-            <div class="contact-person">
-              <p class="contact-role">Founder &amp; Principal Engineer</p>
-              <h3 class="contact-name">Engr. Carlo Canda</h3>
-            </div>
-            <ul class="contact-details">
-              <li>
-                <span class="contact-label">Phone</span>
-                <a href="tel:+639086073184">0908 607 3184</a>
-              </li>
-              <li>
-                <span class="contact-label">Email</span>
-                <a href="mailto:carlo@bidbird.io">carlo@bidbird.io</a>
-              </li>
-            </ul>
-            <a
-              class="btn btn-ghost btn-full"
-              href="mailto:carlo@bidbird.io?subject=Discovery%20call%20with%20Aloratech"
-            >
-              Prefer email? Message the founder
-            </a>
-          </div>
           <div class="booking-embed">
             <div class="booking-embed-header">
               <h3 class="booking-embed-title">Book a discovery call</h3>
@@ -1110,6 +1088,39 @@
               >
             </p>
           </div>
+          <div class="contact-fallback">
+            <div class="contact-person">
+              <p class="contact-role">Founder &amp; Principal Engineer</p>
+              <h3 class="contact-name">Engr. Carlo Canda</h3>
+            </div>
+            <p class="contact-fallback-lead">
+              Prefer to reach out directly? Grab a slot above, or contact the
+              founder:
+            </p>
+            <ul class="contact-details">
+              <li>
+                <span class="contact-label">Phone</span>
+                <a href="tel:+639086073184">0908 607 3184</a>
+              </li>
+              <li>
+                <span class="contact-label">Email</span>
+                <span class="contact-email">
+                  <a href="mailto:carlo@bidbird.io?subject=Discovery%20call%20with%20Aloratech"
+                    >carlo@bidbird.io</a
+                  >
+                  <button
+                    type="button"
+                    class="copy-btn"
+                    data-copy="carlo@bidbird.io"
+                    aria-label="Copy email address to clipboard"
+                  >
+                    Copy
+                  </button>
+                </span>
+              </li>
+            </ul>
+            <span class="sr-only" role="status" aria-live="polite" id="copy-status"></span>
+          </div>
         </div>
       </section>
     </main>
@@ -1125,6 +1136,37 @@
 
     <script>
       document.getElementById("year").textContent = new Date().getFullYear();
+
+      document.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const text = btn.getAttribute("data-copy");
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "absolute";
+            ta.style.left = "-9999px";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          const original = btn.getAttribute("data-label") || btn.textContent.trim();
+          btn.setAttribute("data-label", original);
+          btn.textContent = "Copied";
+          btn.classList.add("is-copied");
+          const status = document.getElementById("copy-status");
+          if (status) status.textContent = "Email address copied";
+          window.clearTimeout(btn._copyTimer);
+          btn._copyTimer = window.setTimeout(() => {
+            btn.textContent = original;
+            btn.classList.remove("is-copied");
+            if (status) status.textContent = "";
+          }, 2000);
+        });
+      });
     </script>
   </body>
 </html>
